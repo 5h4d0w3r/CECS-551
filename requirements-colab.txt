@@ -1,0 +1,30 @@
+# Colab-friendly requirements.
+# torch / torchvision / numpy / opencv / pandas / matplotlib / scipy are intentionally NOT pinned:
+# Colab ships current versions, and the old pins in requirements.txt (torch==2.0.1, scipy==1.13.0,
+# opencv-python==4.9.0.80, ...) would downgrade them or conflict with NumPy 2.x.
+#
+# Usage in Colab:  !pip install -r requirements-colab.txt
+
+# Needed by the vendored ultralytics + TAA code
+PyYAML
+psutil
+py-cpuinfo
+tqdm
+thop
+seaborn
+requests
+pillow
+huggingface-hub
+safetensors
+pycocotools
+scikit-learn
+h5py
+plotly
+kaleido==0.2.1  # Colab ships plotly 5.x, which needs kaleido 0.2.1 (kaleido 1.x breaks pio.write_image in taa/demo_visualization.py)
+lapx         # tracker (taa/model/taa_yolov10_track.py)
+
+# Optional: only for app.py (gradio demo) and ONNX export. Uncomment if needed.
+# gradio
+# onnx
+# onnxruntime-gpu
+# onnxslim

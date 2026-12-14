@@ -1,0 +1,88 @@
+# 기본 학습 설정
+model:
+  detector: 'yolov10x'
+  yolo_ft: 'None'
+  # yolo_ft: 'taa/model/weights/DAD/yolov10x_epoch_15.pt'
+  conf_thresh: 0.10
+  opticalflow: 'None'
+  # opticalflow: 'neuflow'
+  # Track B: one self-attention layer over each frame's objects, before the scene-object attention.
+  # false = the unchanged baseline. Use together with loss.lambda_attn: 0 (ranking loss off).
+  obj_self_attn: false
+  obj_self_attn_heads: 4
+  # Paper-gap fixes (all off = the released code).
+  # obj_feats_mode: 'backbone' = released default (backbone features only). 'all' = backbone + neck, as in the paper.
+  obj_feats_mode: 'backbone'
+  # true = padded object slots get no attention in the scene-object attention (released code lets them share it).
+  mask_padded_objects: false
+
+train:
+  num_epochs: 20   # Phase 3 protocol: fixed 20 epochs, no early stopping
+  # Fixed name of the run folder (taa/_experiments/<run_name>). With it, a restarted run goes on in the same folder.
+  # null = a new timestamped folder every start. Override on the command line:  --run-name NAME
+  run_name: 'baseline_s0'
+  # Parent folder of the run folders. null = ./taa/_experiments. On Colab, point it at Google Drive so a
+  # disconnect does not lose the run, e.g. '/content/drive/MyDrive/RARE_runs'. Command line:  --exp-root FOLDER
+  exp_root: null
+  # true = also save a small checkpoint with the trainable weights only after every epoch (checkpoints/epoch_XXX.pth)
+  save_epoch_checkpoints: true
+  # Same seed = same initial weights and same order of training clips. null = not seeded (released behaviour).
+  seed: 0
+  # Early stopping on validation AP (main_taa.py only). Stops after this many epochs in a row without AP improving by
+  # more than early_stop_min_delta. null or 0 = off (always train for num_epochs). best_model.pth keeps the best epoch.
+  early_stop_patience: null
+  early_stop_min_delta: 0.0
+  batch_size: 2  # GPU당 배치 크기
+  num_workers: 2
+  optimizer: 'SGD'
+  learning_rate: 5e-2
+  scheduler: 'ReduceLROnPlateau'
+  # false = start fresh. true = resume from resume_path. 'auto' = resume from this run folder's latest.pth if it
+  # exists, else start fresh (needs run_name). After a Colab disconnect, just start the same command again.
+  resume: 'auto'
+  resume_path: 'taa/_experiments/20250129_080203/checkpoints/best_model.pth'  # Path to checkpoint file
+
+loss:
+  name: 'AdaLEA' # 'TAATemporal' or 'AdaLEA'
+  lambda_temporal: 0.
+  lambda_attn: 10  # Added attention loss weight
+  iou_thresh: 0.5   # Added IoU threshold for attention loss
+  gamma: 5.0 # for AdaLEA (frame offset; NOT the focal strength)
+  # Track A: focal strength. Each frame's loss is multiplied by (1 - p)^focal_gamma. 0 = off (the unchanged AdaLEA).
+  focal_gamma: 0.0
+
+# 데이터셋 설정
+dataset:
+  name: 'DAD'
+  root_path: './taa/data/DAD'
+  hdf5: False
+  img_size: [640, 640]
+  # Annotation boxes of the original DAD release are in 1280x720 pixel coordinates, while frames are resized to
+  # img_size. Set to [1280, 720] (width, height) to rescale the boxes to img_size; null keeps them as written.
+  # 'auto' scales every clip by its own frame size: right when the boxes are in each clip's own pixels, which is the
+  # case for DAD (a few clips are 960x720, 1280x540, ...; see taa/_taa_tools/DAD_check_annotation_extent.py).
+  # Use taa/_taa_tools/DAD_check_annotation_alignment.py to check which setting matches your data.
+  annotation_src_size: 'auto'
+  # true = every accident clip keeps its box annotations, so the ranking loss sees all of them. false = released
+  # behaviour: an accident clip that follows a normal clip in its batch loses them. DAD image loader only.
+  # Clip list of the validation split (taa/_taa_tools/DAD_make_val_split.py): train on its 1,091 'train' clips,
+  # validate on its 193 'val' clips, never touch the test folder during training. null = the released behaviour
+  # (train on the whole training folder, validate on the test folder).
+  val_split_file: 'taa/configs/DAD_val_split_seed0.json'
+  keep_all_annotations: false
+  fps: 20.0
+  toa: 90
+
+# DDP 설정
+distributed:
+  enabled: true
+  world_size: 4
+  gpu_ids: [0, 1, 2, 3]
+  backend: 'nccl'
+  master_addr: 'localhost'
+  master_port: '12355'
+
+# 로깅 설정
+logging:
+  log_interval: 100  # steps
+  save_interval: 1   # epochs
